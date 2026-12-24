@@ -9,17 +9,16 @@ const app = express();
 const PORT = process.env.PORT || 5001;
 
 // 3. Middleware configuration
-const corsOption = {
+app.use(cors({
     origin: "http://localhost:3000",
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
-};
+}));
 
-app.use(cors(corsOption));
 app.use(express.json());
 
-// 4. Connect to MongoDB
-mongoose.connect("mongodb://127.0.0.1:27017/task_management")
+// 4. Connect to MongoDB Atlas
+mongoose.connect(process.env.MONGO_URI)
 .then(() => {
     console.log("MongoDB connected successfully!");
 })
@@ -56,16 +55,12 @@ app.post("/tasks", async (req, res) => {
     try {
         const task = new Task(req.body);
         const result = await task.save();
-
         res.status(201).json({
             message: "Task saved successfully",
             task: result
         });
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
@@ -74,11 +69,8 @@ app.get("/tasks", async (req, res) => {
     try {
         const output = await Task.find();
         res.status(200).json(output);
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
@@ -86,19 +78,12 @@ app.get("/tasks", async (req, res) => {
 app.get("/tasks/:id", async (req, res) => {
     try {
         const task = await Task.findById(req.params.id);
-
         if (!task) {
-            return res.status(404).json({
-                error: "Task not found"
-            });
+            return res.status(404).json({ error: "Task not found" });
         }
-
         res.status(200).json(task);
-
     } catch (error) {
-        res.status(400).json({
-            error: error.message
-        });
+        res.status(400).json({ error: error.message });
     }
 });
 
@@ -106,21 +91,14 @@ app.get("/tasks/:id", async (req, res) => {
 app.delete("/tasks/:id", async (req, res) => {
     try {
         const result = await Task.findByIdAndDelete(req.params.id);
-
         if (!result) {
-            return res.status(404).json({
-                error: "Task not found"
-            });
+            return res.status(404).json({ error: "Task not found" });
         }
-
         res.status(200).json({
             message: "Task deleted successfully"
         });
-
     } catch (error) {
-        res.status(400).json({
-            error: error.message
-        });
+        res.status(400).json({ error: error.message });
     }
 });
 
@@ -130,97 +108,65 @@ app.patch("/tasks/:id", async (req, res) => {
         const updatedTask = await Task.findByIdAndUpdate(
             req.params.id,
             { $set: req.body },
-            {
-                new: true,
-                runValidators: true
-            }
+            { new: true, runValidators: true }
         );
 
         if (!updatedTask) {
-            return res.status(404).json({
-                error: "Task not found"
-            });
+            return res.status(404).json({ error: "Task not found" });
         }
 
         res.status(200).json({
             message: "Task updated successfully",
             task: updatedTask
         });
-
     } catch (error) {
-        res.status(400).json({
-            error: error.message
-        });
+        res.status(400).json({ error: error.message });
     }
 });
 
 // 13. Get Tasks by Status
-// Example: /tasksbyStatus?status=Pending
 app.get("/tasksbyStatus", async (req, res) => {
     try {
         const status = req.query.status;
-
         if (!status) {
             return res.status(400).json({
                 error: "Missing required query parameter: status"
             });
         }
 
-        const result = await Task.find({
-            status: status
-        });
-
+        const result = await Task.find({ status });
         res.status(200).json(result);
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
 // 14. Get Tasks by Priority
-// Example: /tasksbyPriority?priority=High
 app.get("/tasksbyPriority", async (req, res) => {
     try {
         const priority = req.query.priority;
-
         if (!priority) {
             return res.status(400).json({
                 error: "Missing required query parameter: priority"
             });
         }
 
-        const result = await Task.find({
-            priority: priority
-        });
-
+        const result = await Task.find({ priority });
         res.status(200).json(result);
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
 // 15. Sort Tasks
-// Example: /tasksSort?sort=latest
-// Example: /tasksSort?sort=oldest
 app.get("/tasksSort", async (req, res) => {
     try {
         let tasks;
 
         if (req.query.sort === "latest") {
-            tasks = await Task.find().sort({
-                createdAt: -1
-            });
-
+            tasks = await Task.find().sort({ createdAt: -1 });
         } else if (req.query.sort === "oldest") {
-            tasks = await Task.find().sort({
-                createdAt: 1
-            });
-
+            tasks = await Task.find().sort({ createdAt: 1 });
         } else {
             return res.status(400).json({
                 error: "Use sort=latest or sort=oldest"
@@ -228,11 +174,8 @@ app.get("/tasksSort", async (req, res) => {
         }
 
         res.status(200).json(tasks);
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
@@ -240,20 +183,13 @@ app.get("/tasksSort", async (req, res) => {
 app.get("/tasksStats", async (req, res) => {
     try {
         const output = await Task.countDocuments();
-
-        res.status(200).json({
-            totalTasks: output
-        });
-
+        res.status(200).json({ totalTasks: output });
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
 // 17. Limit Tasks
-// Example: /tasksLimit?limit=5
 app.get("/tasksLimit", async (req, res) => {
     try {
         const limit = Math.min(
@@ -262,17 +198,13 @@ app.get("/tasksLimit", async (req, res) => {
         );
 
         const tasks = await Task.find().limit(limit);
-
         res.status(200).json(tasks);
-
     } catch (error) {
-        res.status(500).json({
-            error: error.message
-        });
+        res.status(500).json({ error: error.message });
     }
 });
 
 // 18. Start Express Server
 app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on port ${PORT}`);
 });
